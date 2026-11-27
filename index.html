@@ -238,13 +238,6 @@ for(const d of [[[1345,885],[1345,965]],[[910,975],[910,895]]]){const c=d.map(([
  ext.add(extrude(curb,.32,mRoof,HB+.35,true));
  const dome=new THREE.Mesh(new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2),mGlassX);dome.scale.set(meet.rx,.55,meet.ry);dome.position.set(meet.x,HB+.67,-meet.y);ext.add(dome);
  for(const [x,z,w,d] of [[-9.5,-6,2.2,1.4],[9.3,-5.5,1.6,1.6],[-1.2,7.6,1.4,.9]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.7,d),mRoof);b.position.set(x,HB+.7,z);b.castShadow=true;ext.add(b);}}
-// sign
-const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.73),new THREE.MeshStandardMaterial({transparent:true,roughness:.4,metalness:.6}));
-sign.position.set(0,3.62,10.5+WT+.03);ext.add(sign);
-document.fonts.load('600 120px Vazirmatn').finally(()=>{const c=document.createElement('canvas');c.width=1024;c.height=220;const g=c.getContext('2d');g.direction='rtl';g.textAlign='center';
-  g.font='600 120px Vazirmatn, Tahoma';g.fillStyle='#2b2f36';g.fillText('دفتر معماری',512,150);g.fillStyle='#c1121f';g.fillRect(452,178,120,6);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;sign.material.map=t;sign.material.needsUpdate=true;});
-
 // =================== SITE ===================
 const site=new THREE.Group();scene.add(site);
 const GY=-.32;
