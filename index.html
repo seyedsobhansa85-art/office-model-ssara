@@ -43,6 +43,7 @@ h1 b{font-weight:700}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;scroll-snap-align:start;font:inherit;font-size:13.5px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-height:38px;padding:0 15px;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
 .chip.tour{border-color:var(--acc);color:var(--acc);font-weight:700}
+body.night .chip.tour{border-color:#ff6b74;color:#ff8a91}
 #stop{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:inherit;font-size:14px;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;min-height:44px;padding:0 22px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.18)}
 .dock.hide{opacity:0;pointer-events:none}
 .chip[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
