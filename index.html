@@ -92,6 +92,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {RoomEnvironment} from './vendor/RoomEnvironment.js';
+import {Water} from './vendor/Water.js';
 {
 const S=0.02,CX=1128,CY=750,H=3.0,HB=4.2;
 const P=(x,y)=>new THREE.Vector2((x-CX)*S,-(y-CY)*S); // shape coords (x,-z)
@@ -263,7 +264,7 @@ const fritTex=(()=>{const W=520,Hh=680,m=document.createElement('canvas');m.widt
   const st=11;for(let y=st/2;y<Hh;y+=st)for(let x=(y/st|0)%2?st:st/2;x<W;x+=st){let n=0;for(const [dx,dy] of [[-3,0],[3,0],[0,-3],[0,3],[0,0]])if(mk[(((y+dy)|0)*W+((x+dx)|0))*4+3]>128)n++;
     if(n){const r=1.9+.68*n;o.beginPath();o.arc(x,y,r,0,7);o.fill();}}
   const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;})();
-const mFrit=new THREE.MeshStandardMaterial({color:0xffffff,alphaMap:fritTex,emissive:0xfff0dc,emissiveIntensity:.05,transparent:true,alphaTest:.35,roughness:.5,side:THREE.DoubleSide,depthWrite:false});
+const mFrit=new THREE.MeshStandardMaterial({color:0xc8a45c,alphaMap:fritTex,emissive:0xe0a548,emissiveIntensity:.05,transparent:true,alphaTest:.35,roughness:.28,metalness:.75,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
 {const u0=.432,u1=.568,N=40,y0=.35,y1=HB-.1,pos=[],uv=[],idx=[];
  for(let i=0;i<=N;i++){const u=u0+(u1-u0)*i/N,p=arcCurve.getPoint(u),t=arcCurve.getTangent(u),n=new THREE.Vector2(-t.y,t.x).multiplyScalar(ccw?-.085:.085);
    const X=p.x+n.x,Z=-(p.y+n.y),tu=1-i/N;pos.push(X,y0,Z,X,y1,Z);uv.push(tu,0,tu,1);if(i<N){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}}
@@ -319,6 +320,7 @@ const GY=-.32;
 const ground=new THREE.Mesh(new THREE.CircleGeometry(150,72),mGround);ground.rotation.x=-Math.PI/2;ground.position.y=GY;ground.receiveShadow=true;site.add(ground);
 // paved terrace around the building
 site.add(extrude(new THREE.Shape(outward(outline,1.8,true)),-GY-.02,mPaver,GY));
+let water;
 // the river: a slow channel of water wrapping the north, east and south of the building
 const riverC=new THREE.CatmullRomCurve3([[-90,-13],[-50,-11],[-30,-14],[-18,-18.5],[-6,-20],[8,-19.6],[21,-14.5],[27.5,-3],[24,8],[13,15.2],[0,17.6],[-12,16],[-22,10.5],[-32,5],[-50,4],[-90,6]]
   .map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');
@@ -329,7 +331,9 @@ const riverC=new THREE.CatmullRomCurve3([[-90,-13],[-50,-11],[-30,-14],[-18,-18.
  const sh=(A,B)=>new THREE.Shape([...A,...B.slice().reverse()]);
  site.add(extrude(sh(L,L2),-GY-.04,mCurb,GY,true));site.add(extrude(sh(R2,R),-GY-.04,mCurb,GY,true));
  site.add(extrude(sh(L,R),.02,mBed,GY));
- const w=extrude(sh(L,R),.02,mWater,GY+.16);w.castShadow=false;w.receiveShadow=true;site.add(w);}
+ water=new Water(new THREE.ShapeGeometry(sh(L,R)),{textureWidth:mobile?512:1024,textureHeight:mobile?512:1024,waterNormals:waterN,
+   sunDirection:sun.position.clone().normalize(),sunColor:0xfff4e0,waterColor:0x2f5560,distortionScale:1.4,fog:true});
+ water.rotation.x=-Math.PI/2;water.position.y=GY+.18;water.material.uniforms.size.value=2.2;site.add(water);}
 // glass bridge over the river on the axis of the entrance
 {const z0=13.4,z1=21.6,len=z1-z0,zc=(z0+z1)/2,W=3.2,y=-.01;
  const deck=new THREE.Mesh(new THREE.BoxGeometry(W,.08,len),mGlassX);deck.position.set(0,y,zc);site.add(deck);
@@ -387,7 +391,7 @@ function apply(){
   sun.intensity=nt?.25:2.4;sun.color.set(nt?0x9fb3d9:0xfff1df);hemi.intensity=nt?.12:.35;
   for(const m of [mWall,mFloor,mConc,mRoof,mGround,mPaver,mPath,mAsph,mCurb,mCtx,mBench,mPeople,mGroove,mFrame,mSpandrel])m.envMapIntensity=nt?.12:.8;
   mGlassX.envMapIntensity=nt?.4:2;mRoof.envMapIntensity=nt?.12:.45;for(const [c,o] of [[mConcS,mConc],[mSpandrelS,mSpandrel]]){c.color.copy(o.color);c.map=o.map;c.envMapIntensity=o.envMapIntensity;c.metalness=o.metalness;c.needsUpdate=true;}mSpandrel.metalness=real?.4:.1;mWater.envMapIntensity=nt?.5:1.4;
-  mRed.emissiveIntensity=nt?3.2:.5;set(mCeil,p.floor);mCeil.emissiveIntensity=nt?.9:0;for(const m of [mWall,mFloor]){m.emissive.set(0xffcf96);m.emissiveIntensity=nt?.28:0;}mGlassX.opacity=nt?.14:.34;mLamp.emissiveIntensity=nt?4:0;mFrit.emissiveIntensity=nt?2.2:.35;mFrit.color.set(real?0xeeeae2:0xffffff);
+  mRed.emissiveIntensity=nt?3.2:.5;set(mCeil,p.floor);mCeil.emissiveIntensity=nt?.9:0;for(const m of [mWall,mFloor]){m.emissive.set(0xffcf96);m.emissiveIntensity=nt?.28:0;}mGlassX.opacity=nt?.14:.34;mLamp.emissiveIntensity=nt?4:0;if(water){const u=water.material.uniforms;u.waterColor.value.set(nt?0x0a1a22:real?0x2f5560:0x8fa7ad);u.sunColor.value.set(nt?0x2a3344:0xfff4e0);}mFrit.emissiveIntensity=nt?1.35:.12;
   for(const l of lamps)l.intensity=nt?45:0;
   renderer.toneMappingExposure=nt?1.25:1.1;
   document.body.classList.toggle('night',nt);
@@ -401,7 +405,7 @@ function apply(){
 }
 // views
 const VIEWS={
- ext:[['iso','نمای هوایی',[-27,18,-26],[0,0,-1]],['front','دیوار شیشه‌ای',[13,1.8,-27],[0,2.6,-8]],['entry','ورودی',[-21,2.4,14],[-5,1.9,3.6]],['street','از خیابان',[7,1.7,ZS+1],[-2,2.6,6]],['top','پلان بام',[0,74,.6],[0,0,.5]]],
+ ext:[['iso','نمای هوایی',[-27,18,-26],[0,0,-1]],['front','دیوار شیشه‌ای',[9,2.3,-31],[0,1.6,-12]],['entry','ورودی',[-21,2.4,14],[-5,1.9,3.6]],['street','از خیابان',[7,1.7,ZS+1],[-2,2.6,6]],['top','پلان بام',[0,74,.6],[0,0,.5]]],
  int:[['iso','ایزومتریک',[-20,22,26],[0,0,1]],['top','از بالا',[0,30,.52],[0,0,.5]],['eye','داخل فضا',[0,1.6,10],[0,1.4,-2]]]};
 let anim=null,cur='iso';
 const fit=k=>(camera.aspect<1&&(k==='iso'||k==='top'))?Math.min(1.75,1.02/camera.aspect):1;
@@ -438,7 +442,7 @@ if(reduce)go('iso',1);else setTimeout(startTour,900); // the film plays once on 
 requestAnimationFrame(()=>setTimeout(()=>$('veil').classList.add('done'),350));
 renderer.setAnimationLoop(now=>{
   const dt=(now-last)/1000;last=now;
-  waterN.offset.x+=dt*.01;waterN.offset.y-=dt*.006;
+  if(water)water.material.uniforms.time.value+=dt*.35;
   if(tour){let k=Math.min(1,(now-tour.s)/tour.d);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;camera.position.copy(tourP.getPoint(e));controls.target.copy(tourT.getPoint(e));if(k>=1)endTour();}
   else if(anim){let k=Math.min(1,(now-anim.s)/anim.d);const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     camera.position.lerpVectors(anim.p0,anim.p1,e);controls.target.lerpVectors(anim.t0,anim.t1,e);if(k>=1)anim=null;}
