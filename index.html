@@ -359,7 +359,7 @@ path([[.4,ZS-3.2],[0,22.6]],2.6);
 path([[0,12.2],[-4.5,11.8],[-9.6,9.6],[-10.6,6],[-9,3.7],[-6.5,3.7]]);
 path([[0,12.2],[4.5,11.8],[9.6,9.6],[10.6,6],[9,3.7],[6.5,3.7]]);
 // context: neighbouring buildings as plain white massing, like a physical site model
-const ctxB=[[-48,-36,18,16,8],[44,-4,16,28,11],[-40,-44,26,16,7],[6,-48,30,14,13],[46,-42,18,18,6],[-34,48,26,14,12],[0,47,20,12,6],[34,50,22,16,15],[-70,20,18,20,9],[70,18,16,22,8]];
+const ctxB=[[-48,-36,18,16,8],[44,-4,16,28,11],[-40,-44,26,16,7],[46,-42,18,18,6],[-34,48,26,14,12],[0,47,20,12,6],[34,50,22,16,15],[-70,20,18,20,9],[70,18,16,22,8]];
 for(const [x,z,w,d,h] of ctxB){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mCtx);b.position.set(x,GY+h/2,z);b.castShadow=b.receiveShadow=true;site.add(b);
   const e=new THREE.LineSegments(new THREE.EdgesGeometry(b.geometry),edgeMat);b.add(e);edgeList.push(e);}
 // abstract model figures for scale
