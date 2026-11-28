@@ -148,11 +148,16 @@ const waterN=(()=>{const n=256,c=document.createElement('canvas');c.width=c.heig
 mWater.normalMap=waterN;mWater.normalScale.set(.28,.28);
 const mGlass=new THREE.MeshPhysicalMaterial({transparent:true,opacity:.26,roughness:.03,metalness:.2,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
 const mGlassX=new THREE.MeshPhysicalMaterial({transparent:true,opacity:.34,roughness:.02,metalness:.35,envMapIntensity:2,side:THREE.DoubleSide,depthWrite:false});
+const mTable=new THREE.MeshPhysicalMaterial({color:0xf2f5f5,roughness:.08,metalness:.1,transparent:true,opacity:.85,envMapIntensity:1.2});
+const mChair=std({roughness:.6});
+const mSky=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.07,roughness:0,metalness:0,envMapIntensity:.5,side:THREE.DoubleSide,depthWrite:false});
 const mSpandrel=std({roughness:.25,metalness:.4,envMapIntensity:1.5});
 const mFrame=std({roughness:.45,metalness:.5});
+const mSpandrelS=mSpandrel.clone();mSpandrelS.side=THREE.DoubleSide;
 const mRed=new THREE.MeshStandardMaterial({color:0xc1121f,emissive:0x9a0814,emissiveIntensity:.5,roughness:.25,metalness:.2,side:THREE.DoubleSide});
 const mGroove=std({side:THREE.DoubleSide});
 const mBed=std({color:0x2f4a52,roughness:1});
+const mConcS=mConc.clone();mConcS.side=THREE.DoubleSide;
 const mCeil=std({emissive:0xffdcae,emissiveIntensity:0});
 const mLamp=new THREE.MeshStandardMaterial({color:0xf4efe6,emissive:0xffd6a0,emissiveIntensity:0});
 const mLine=new THREE.MeshBasicMaterial({color:0xf2f0ea});
@@ -205,6 +210,16 @@ for(const w of WALLS){const sh=new THREE.Shape(w.o.map(([x,y])=>new THREE.Vector
 function glassPart(pts){const s=sample(pts,true);const g=extrude(band(s,0.03),H,mGlass);g.castShadow=false;walls.add(g);
   walls.add(extrude(band(s,0.06),0.05,mFrame));walls.add(extrude(band(s,0.06),0.05,mFrame,H-0.05));}
 for(const p of [[[905,593],[945,615],[975,650]],[[936,500],[918,545],[905,588]]]){glassPart(p);glassPart(p.map(([x,y])=>[M(x),y]));}
+// meeting table under the skylight (from the plan): oval glass-topped table, 12 chairs
+{const tx=(1130-CX)*S,tz=(657-CY)*S,rx=1.15,rz=1.9;
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.05,64).scale(rx,1,rz),mTable);top.position.set(tx,.75,tz);top.castShadow=top.receiveShadow=true;inner.add(top);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.7,40).scale(rx*.35,1,rz*.45),mWall);base.position.set(tx,.36,tz);base.castShadow=true;inner.add(base);
+ const seats=[[0,1],[Math.PI,1]];for(let i=0;i<5;i++){const z=-1.35+i*.675;seats.push([null,z]);}
+ const chair=(x,z,ang)=>{const g=new THREE.Group();const st=new THREE.Mesh(new THREE.BoxGeometry(.46,.06,.44),mChair);st.position.y=.46;
+   const bk=new THREE.Mesh(new THREE.BoxGeometry(.46,.42,.05),mChair);bk.position.set(0,.68,.2);const lg=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.44,8),mFrame);lg.position.y=.22;
+   g.add(st,bk,lg);g.position.set(x,0,z);g.rotation.y=ang;g.traverse(o=>{if(o.isMesh)o.castShadow=true;});inner.add(g);};
+ for(let i=0;i<5;i++){const dz=-1.4+i*.7,ex=rx*Math.sqrt(Math.max(0,1-(dz/rz)**2))+.5;chair(tx-ex,tz+dz,-Math.PI/2);chair(tx+ex,tz+dz,Math.PI/2);}
+ chair(tx,tz-rz-.5,Math.PI);chair(tx,tz+rz+.5,0);}
 const innerFacade=new THREE.Group();walls.add(innerFacade);
 {innerFacade.add(Object.assign(extrude(band(arc,0.04),H,mGlass),{castShadow:false}));innerFacade.add(extrude(band(arc,0.1),0.08,mFrame));
  for(let i=1;i<14;i++){const p=arcCurve.getPoint(i/14);const m=new THREE.Mesh(new THREE.BoxGeometry(.06,H,.06),mFrame);m.position.set(p.x,H/2,-p.y);innerFacade.add(m);}}
@@ -214,7 +229,7 @@ const ext=new THREE.Group();scene.add(ext);
 const WT=.34;
 const chains=[[[1790,235],[1790,830],[1345,830],[1345,885]],[[1345,965],[1345,1275],[910,1275],[910,975]],[[910,895],[910,830],[470,830],[470,235]]].map(c=>c.map(([x,y])=>P(x,y)));
 const shellShape=(pts,t=WT)=>{const o=outward(pts,t,false);return new THREE.Shape([...pts,...o.reverse()]);};
-for(const c of chains)ext.add(extrude(shellShape(c),HB,mConc,0,true));
+for(const c of chains)ext.add(extrude(shellShape(c),HB,mConc,0,false));
 // river inlay: red glass between two grooves, continuous around the solid walls
 {let s=0;for(const c of chains){const o=outward(densify(c),WT+.012,false);
   const wave=x=>2.05+.8*Math.sin(x/2.4)+.3*Math.sin(x/5.3+1);
@@ -222,7 +237,7 @@ for(const c of chains)ext.add(extrude(shellShape(c),HB,mConc,0,true));
   const r=strip(o,x=>[wave(x)-.075,wave(x)+.075],mRed,s);r.castShadow=false;ext.add(r);s=r.userData.s+3;}}
 // entrances: glass doors, dark frames, lintel, floating canopy, threshold
 for(const d of [[[1345,885],[1345,965]],[[910,975],[910,895]]]){const c=d.map(([x,y])=>P(x,y));
-  ext.add(extrude(shellShape(c),HB-2.7,mConc,2.7,true));
+  ext.add(extrude(shellShape(c),HB-2.7,mConc,2.7,false));
   const g=extrude(band(c,.05),2.7,mGlassX);g.castShadow=false;ext.add(g);
   const mid=c[0].clone().lerp(c[1],.5);for(const k of [0,.5,1]){const p=c[0].clone().lerp(c[1],k);const f=new THREE.Mesh(new THREE.BoxGeometry(.09,2.7,.09),mFrame);f.position.set(p.x,1.35,-p.y);ext.add(f);}
   const head=extrude(band(c,.12),.1,mFrame,2.62);ext.add(head);
@@ -245,10 +260,12 @@ function stripP(pts,f,mat,closed=false){const q=closed?[...pts,pts[0]]:pts,pos=[
   q.forEach((p,i)=>{const [a,b]=f(p.x,-p.y);pos.push(p.x,a,-p.y,p.x,b,-p.y);if(i<q.length-1){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
   const m=new THREE.Mesh(g,mat);m.castShadow=m.receiveShadow=true;return m;}
-// clerestory: a band of glass between the solid walls and the floating roof
-for(const c of chains){const g=stripP(outward(densify(c,.3),WT*.5,false),(x,z)=>[HB,roofB(x,z)],mGlassX);g.castShadow=false;ext.add(g);
-  ext.add(stripP(outward(densify(c,.3),WT*.5,false),()=>[HB-.04,HB+.04],mFrame));}
-{const g=stripP(densify(outward(arc,.06,false),.3),(x,z)=>[HB-.05,roofB(x,z)],mGlassX);g.castShadow=false;ext.add(g);}
+// solid walls rise all the way to the wavy roof, so the roof sits on them (no gap)
+{const run=[[1790,235],[1790,830],[1345,830],[1345,1275],[910,1275],[910,830],[470,830],[470,235]].map(([x,y])=>P(x,y)),d=densify(run,.25);
+ const up=(x,z)=>[HB-.02,roofB(x,z)+.05];
+ ext.add(stripP(outward(d,WT,false),up,mConcS));ext.add(stripP(d,up,mConcS));}
+// the dark spandrel above the curtain wall also continues up to the roof
+{const d=densify(arc,.25);for(const k of [.03,.13])ext.add(stripP(outward(d,k,false),(x,z)=>[HB-.06,roofB(x,z)+.05],mSpandrelS));}
 // ceiling seen through the glass
 {const ce=new THREE.Shape(outline);ce.holes.push(ellipse(meet));const c=extrude(ce,.08,mCeil,H);c.castShadow=false;ext.add(c);}
 // the wavy roof: a thick surface that thins to a sharp edge, cantilevering over the water
@@ -260,16 +277,16 @@ function nearest(p,poly){let best=null,bd=1e9;for(let i=0;i<poly.length;i++){con
 const er=p=>Math.hypot((p.x-meet.x)/meet.rx,(p.y-meet.y)/meet.ry);
 const roofT=d=>.1+.45*Math.min(1,d/4.5);
 {const xs=roofPoly.map(p=>p.x),ys=roofPoly.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
- const step=mobile?.42:.32,nx=Math.ceil((x1-x0)/step),ny=Math.ceil((y1-y0)/step),top=[],bot=[],idx=[];
- for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let p=new THREE.Vector2(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny),d;
-   if(!inPoly(p,roofPoly)){p=nearest(p,roofPoly)[0];d=0;}
-   else{const r=er(p);if(r<1){const k=1/Math.max(r,.05);p=new THREE.Vector2(meet.x+(p.x-meet.x)*k,meet.y+(p.y-meet.y)*k);d=0;}
+ const step=mobile?.42:.32,nx=Math.ceil((x1-x0)/step),ny=Math.ceil((y1-y0)/step),top=[],bot=[],idx=[],inside=[];
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let p=new THREE.Vector2(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny),d,ins=true;
+   if(!inPoly(p,roofPoly)){p=nearest(p,roofPoly)[0];d=0;ins=false;}
+   else{const r=er(p);if(r<1){const k=1/Math.max(r,.05);p=new THREE.Vector2(meet.x+(p.x-meet.x)*k,meet.y+(p.y-meet.y)*k);d=0;ins=false;}
      else d=Math.min(nearest(p,roofPoly)[1],(r-1)*Math.min(meet.rx,meet.ry));}
-   const X=p.x,Z=-p.y,b=roofB(X,Z);bot.push(X,b,Z);top.push(X,b+roofT(d),Z);}
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;idx.push(a,b,c,b,d,c);}
+   inside.push(ins);const X=p.x,Z=-p.y,b=roofB(X,Z);bot.push(X,b,Z);top.push(X,b+roofT(d),Z);}
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;if(inside[a]||inside[b]||inside[c])idx.push(a,b,c);if(inside[b]||inside[d]||inside[c])idx.push(b,d,c);}
  const mk=(pos,up)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
    const ix=up?idx:idx.map((v,i)=>idx[i-i%3+(2-i%3)]);g.setIndex(ix);g.computeVertexNormals();
-   const ny0=g.attributes.normal.getY(Math.floor(g.attributes.normal.count/2));if((ny0>0)!==up){g.setIndex(ix.map((v,i)=>ix[i-i%3+(2-i%3)]));g.computeVertexNormals();}
+   const nn=g.attributes.normal;let ny0=0;for(let q=0;q<nn.count&&Math.abs(ny0)<.3;q++)ny0=nn.getY(q);if((ny0>0)!==up){g.setIndex(ix.map((v,i)=>ix[i-i%3+(2-i%3)]));g.computeVertexNormals();}
    const m=new THREE.Mesh(g,mRoof);m.castShadow=m.receiveShadow=true;return m;};
  ext.add(mk(top,true));ext.add(mk(bot,false));
  ext.add(stripP(densify(roofPoly,.25,true),(x,z)=>{const b=roofB(x,z);return [b,b+roofT(0)];},mRoof,true));
@@ -277,7 +294,11 @@ const roofT=d=>.1+.45*Math.min(1,d/4.5);
  const ring=new THREE.EllipseCurve(meet.x,meet.y,meet.rx,meet.ry).getPoints(96).slice(0,-1);
  let mx=0;for(const p of ring)mx=Math.max(mx,roofB(p.x,-p.y)+roofT(0));const cy=mx+.22;
  ext.add(stripP(ring,(x,z)=>[roofB(x,z),cy],mRoof,true));
- const dome=new THREE.Mesh(new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2),mGlassX);dome.scale.set(meet.rx,.5,meet.ry);dome.position.set(meet.x,cy,-meet.y);ext.add(dome);}
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2),mSky);dome.scale.set(meet.rx,.5,meet.ry);dome.position.set(meet.x,cy,-meet.y);dome.renderOrder=2;ext.add(dome);
+ // slim ribs so the clear glass still reads as a dome
+ for(let k=0;k<8;k++){const a=k/8*Math.PI*2,pts=[];for(let i=0;i<=16;i++){const t=i/16*Math.PI/2;pts.push(new THREE.Vector3(meet.x+Math.cos(a)*Math.cos(t)*meet.rx,cy+Math.sin(t)*.5,-meet.y-Math.sin(a)*Math.cos(t)*meet.ry));}
+   ext.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.025,5),mFrame));}
+ ext.add(new THREE.Mesh(new THREE.TorusGeometry(1,.035,6,64).rotateX(Math.PI/2).scale(meet.rx,1,meet.ry).translate(meet.x,cy,-meet.y),mFrame));}
 // =================== SITE ===================
 const site=new THREE.Group();scene.add(site);
 const GY=-.32;
@@ -340,7 +361,7 @@ function apply(){
   const real=style==='real',p=PAL[style],nt=night&&mode==='ext';
   const set=(m,c)=>m.color.set(c);
   set(mWall,p.wall);set(mBoard,p.board);set(mConc,p.conc);set(mRoof,p.roof);set(mGround,p.ground);set(mPaver,p.paver);set(mPath,p.path);set(mAsph,p.asph);
-  set(mCurb,p.curb);set(mCtx,p.ctx);set(mBench,p.bench);set(mPeople,p.people);set(mGlass,p.glass);set(mGlassX,p.glass);set(mFrame,p.frame);set(mSpandrel,p.spandrel);set(mWater,p.water);set(mGroove,p.groove);
+  set(mCurb,p.curb);set(mCtx,p.ctx);set(mBench,p.bench);set(mPeople,p.people);set(mChair,real?0x3a3f47:0xfafaf8);set(mGlass,p.glass);set(mGlassX,p.glass);set(mFrame,p.frame);set(mSpandrel,p.spandrel);set(mWater,p.water);set(mGroove,p.groove);
   mConc.map=real?concTex:null;concTex.repeat.set(.25,.25);mPaver.map=real?paverTex:null;paverTex.repeat.set(.35,.35);mAsph.map=real?asphaltTex:null;asphaltTex.repeat.set(.4,.4);
   mGround.map=real?gravelTex:null;gravelTex.repeat.set(.5,.5);
   for(const m of [mConc,mPaver,mAsph,mGround])m.needsUpdate=true;
@@ -351,7 +372,7 @@ function apply(){
   scene.fog.color.set(mode==='int'?0xe2ddd4:nt?0x1d2535:0xe9e4db);scene.fog.near=mode==='int'?200:110;scene.fog.far=mode==='int'?400:280;
   sun.intensity=nt?.25:2.4;sun.color.set(nt?0x9fb3d9:0xfff1df);hemi.intensity=nt?.12:.35;
   for(const m of [mWall,mFloor,mConc,mRoof,mGround,mPaver,mPath,mAsph,mCurb,mCtx,mBench,mPeople,mGroove,mFrame,mSpandrel])m.envMapIntensity=nt?.12:.8;
-  mGlassX.envMapIntensity=nt?.4:2;mRoof.envMapIntensity=nt?.12:.45;mSpandrel.metalness=real?.4:.1;mWater.envMapIntensity=nt?.5:1.4;
+  mGlassX.envMapIntensity=nt?.4:2;mRoof.envMapIntensity=nt?.12:.45;for(const [c,o] of [[mConcS,mConc],[mSpandrelS,mSpandrel]]){c.color.copy(o.color);c.map=o.map;c.envMapIntensity=o.envMapIntensity;c.metalness=o.metalness;c.needsUpdate=true;}mSpandrel.metalness=real?.4:.1;mWater.envMapIntensity=nt?.5:1.4;
   mRed.emissiveIntensity=nt?3.2:.5;set(mCeil,p.floor);mCeil.emissiveIntensity=nt?.9:0;for(const m of [mWall,mFloor]){m.emissive.set(0xffcf96);m.emissiveIntensity=nt?.28:0;}mGlassX.opacity=nt?.14:.34;mLamp.emissiveIntensity=nt?4:0;
   for(const l of lamps)l.intensity=nt?45:0;
   renderer.toneMappingExposure=nt?1.25:1.1;
