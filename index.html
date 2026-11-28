@@ -35,6 +35,9 @@ h1 b{font-weight:700}
 .chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;scroll-snap-align:start;font:inherit;font-size:13.5px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-height:38px;padding:0 15px;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.chip.tour{border-color:var(--acc);color:var(--acc);font-weight:700}
+#stop{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:inherit;font-size:14px;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;min-height:44px;padding:0 22px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.dock.hide{opacity:0;pointer-events:none}
 .chip[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 [hidden]{display:none!important}
@@ -83,6 +86,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     <p class="hint">یک انگشت: چرخش · دو انگشت: زوم و جابه‌جایی</p>
   </div>
 </div>
+<button id="stop" hidden>رد کردن تور</button>
 <div id="veil"><div><b>دفتر معماری</b><span></span></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -109,7 +113,7 @@ controls.enableDamping=true;controls.dampingFactor=.07;controls.maxPolarAngle=Ma
 // ---------- lights ----------
 const hemi=new THREE.HemisphereLight(0xffffff,0xc9bfb0,.35);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff1df,2.4);
-sun.position.set(-22,30,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+sun.position.set(-26,19,22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:110});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
 scene.add(sun);
 const lamps=[[0,-2.5],[-8.5,-5.5],[8.5,-5.5],[-7,1.5],[7,1.5],[0,7]].map(([x,z])=>{const l=new THREE.PointLight(0xffd29a,0,16,1.6);l.position.set(x,2.7,z);scene.add(l);return l;});
@@ -136,12 +140,19 @@ const std=o=>new THREE.MeshStandardMaterial(Object.assign({roughness:.9,envMapIn
 const mWall=std({}),mFloor=std({}),mBoard=std({roughness:1});
 const mConc=std({}),mRoof=std({}),mGround=std({roughness:1}),mPaver=std({}),mPath=std({}),mAsph=std({roughness:.95}),mCurb=std({}),mCtx=std({}),mBench=std({}),mPeople=std({roughness:.7});
 const mWater=new THREE.MeshStandardMaterial({roughness:.04,metalness:.6,envMapIntensity:1.4});
+const waterN=(()=>{const n=256,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),im=g.createImageData(n,n),T=2*Math.PI/n;
+  const h=(x,y)=>.5*Math.sin(3*x*T+1.5*Math.sin(2*y*T))+.35*Math.sin(5*y*T+x*T)+.15*Math.sin(7*(x+y)*T);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=h(x+1,y)-h(x-1,y),dy=h(x,y+1)-h(x,y-1),nx=-dx*6,ny=-dy*6,l=Math.hypot(nx,ny,1),k=(y*n+x)*4;
+    im.data[k]=(nx/l*.5+.5)*255;im.data[k+1]=(ny/l*.5+.5)*255;im.data[k+2]=(1/l*.5+.5)*255;im.data[k+3]=255;}
+  g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.07,.07);return t;})();
+mWater.normalMap=waterN;mWater.normalScale.set(.28,.28);
 const mGlass=new THREE.MeshPhysicalMaterial({transparent:true,opacity:.26,roughness:.03,metalness:.2,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
 const mGlassX=new THREE.MeshPhysicalMaterial({transparent:true,opacity:.34,roughness:.02,metalness:.35,envMapIntensity:2,side:THREE.DoubleSide,depthWrite:false});
 const mSpandrel=std({roughness:.25,metalness:.4,envMapIntensity:1.5});
 const mFrame=std({roughness:.45,metalness:.5});
 const mRed=new THREE.MeshStandardMaterial({color:0xc1121f,emissive:0x9a0814,emissiveIntensity:.5,roughness:.25,metalness:.2,side:THREE.DoubleSide});
 const mGroove=std({side:THREE.DoubleSide});
+const mBed=std({color:0x2f4a52,roughness:1});
 const mCeil=std({emissive:0xffdcae,emissiveIntensity:0});
 const mLamp=new THREE.MeshStandardMaterial({color:0xf4efe6,emissive:0xffd6a0,emissiveIntensity:0});
 const mLine=new THREE.MeshBasicMaterial({color:0xf2f0ea});
@@ -219,42 +230,79 @@ for(const d of [[[1345,885],[1345,965]],[[910,975],[910,895]]]){const c=d.map(([
   ext.add(extrude(new THREE.Shape([c2[0],c2[1],o2[1],o2[0]]),.16,mRoof,2.95,true));
   const t1=outward(c,WT+1.6,false),t2=[t1[0].clone().lerp(t1[1],-.3),t1[1].clone().lerp(t1[0],-.3)];
   ext.add(extrude(new THREE.Shape([c[0].clone().lerp(c[1],-.3),c[1].clone().lerp(c[0],-.3),t2[1],t2[0]]),.04,mPaver,-.02));}
-// curved glass curtain wall, full height, slim fins, dark spandrel band hiding the ceiling void
+// curved glass curtain wall, slim fins up to the roof, dark spandrel band hiding the ceiling void
+const wv=(x,z)=>.6*Math.sin(.34*x+.1*z)+.4*Math.sin(.29*z-.17*x+1.3);
+const roofB=(x,z)=>HB+.3+1.15*(.5+.5*wv(x,z))+Math.pow(Math.max(0,-(z+9.5)),1.25)*.24; // underside height: slow swell, lifting over the water
 {const g0=outward(arc,.06,false);
  const gl=extrude(band(g0,.05),H,mGlassX);gl.castShadow=false;ext.add(gl);
  ext.add(extrude(band(outward(arc,.03,false),.1),HB-H-.05,mSpandrel,H));
  ext.add(extrude(band(g0,.12),.07,mFrame,H-.035));ext.add(extrude(band(g0,.12),.06,mFrame,0));
- for(let i=1;i<24;i++){const p=arcCurve.getPoint(i/24),t=arcCurve.getTangent(i/24);const f=new THREE.Mesh(new THREE.BoxGeometry(.07,HB-.05,.32),mFrame);
-   f.position.set(p.x,(HB-.05)/2,-p.y);f.rotation.y=Math.atan2(t.y,t.x);const n=new THREE.Vector2(-t.y,t.x);const s=ccw?-1:1;f.position.x+=n.x*.18*s;f.position.z-=n.y*.18*s;f.castShadow=true;ext.add(f);}}
-// ceiling (seen through glass), roof slab with oval skylight, undulating fascia ("river" edge)
-{const ce=new THREE.Shape(outline);ce.holes.push(ellipse(meet));const c=extrude(ce,.08,mCeil,H);c.castShadow=false;ext.add(c);
- const roofPts=outward(outline,.95,true),rs=new THREE.Shape(roofPts);rs.holes.push(ellipse(meet,1.0));
- ext.add(extrude(rs,.38,mRoof,HB-.03,true));
- const fp=densify(roofPts,.25,true);const top=HB+.62;
- const fas=strip(fp,s=>[top-(.62+.22*Math.sin(s/3.2)+.1*Math.sin(s/1.35+2)),top],mRoof,0,true);fas.material=mRoof;ext.add(fas);
- const inn=strip(outward(roofPts,-.12,true).concat([]),()=>[HB+.35,top],mRoof,0,true);ext.add(inn);
- // skylight: curb + shallow glass dome
- const curb=new THREE.Shape();curb.absellipse(meet.x,meet.y,meet.rx+.18,meet.ry+.18,0,Math.PI*2,false);curb.holes.push(ellipse(meet));
- ext.add(extrude(curb,.32,mRoof,HB+.35,true));
- const dome=new THREE.Mesh(new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2),mGlassX);dome.scale.set(meet.rx,.55,meet.ry);dome.position.set(meet.x,HB+.67,-meet.y);ext.add(dome);
- for(const [x,z,w,d] of [[-9.5,-6,2.2,1.4],[9.3,-5.5,1.6,1.6],[-1.2,7.6,1.4,.9]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.7,d),mRoof);b.position.set(x,HB+.7,z);b.castShadow=true;ext.add(b);}}
+ for(let i=1;i<24;i++){const p=arcCurve.getPoint(i/24),t=arcCurve.getTangent(i/24);const n=new THREE.Vector2(-t.y,t.x).multiplyScalar(ccw?-.18:.18);
+   const X=p.x+n.x,Z=-(p.y+n.y),h=roofB(X,Z);const f=new THREE.Mesh(new THREE.BoxGeometry(.07,h,.32),mFrame);
+   f.position.set(X,h/2,Z);f.rotation.y=Math.atan2(t.y,t.x);f.castShadow=true;ext.add(f);}}
+// strip whose heights depend on position
+function stripP(pts,f,mat,closed=false){const q=closed?[...pts,pts[0]]:pts,pos=[],idx=[];
+  q.forEach((p,i)=>{const [a,b]=f(p.x,-p.y);pos.push(p.x,a,-p.y,p.x,b,-p.y);if(i<q.length-1){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,mat);m.castShadow=m.receiveShadow=true;return m;}
+// clerestory: a band of glass between the solid walls and the floating roof
+for(const c of chains){const g=stripP(outward(densify(c,.3),WT*.5,false),(x,z)=>[HB,roofB(x,z)],mGlassX);g.castShadow=false;ext.add(g);
+  ext.add(stripP(outward(densify(c,.3),WT*.5,false),()=>[HB-.04,HB+.04],mFrame));}
+{const g=stripP(densify(outward(arc,.06,false),.3),(x,z)=>[HB-.05,roofB(x,z)],mGlassX);g.castShadow=false;ext.add(g);}
+// ceiling seen through the glass
+{const ce=new THREE.Shape(outline);ce.holes.push(ellipse(meet));const c=extrude(ce,.08,mCeil,H);c.castShadow=false;ext.add(c);}
+// the wavy roof: a thick surface that thins to a sharp edge, cantilevering over the water
+const roofArc=(()=>{const [AL,AR]=offsetSide(arc,1,false),D=ccw?AR:AL;return arc.map((p,i)=>{const u=i/(arc.length-1);return p.clone().add(D[i].clone().sub(p).multiplyScalar(1+3.6*Math.pow(Math.sin(Math.PI*u),.8)));});})();
+const roofPoly=[...roofArc,...outward(outline,1.0,true).slice(arc.length)];
+function inPoly(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+function nearest(p,poly){let best=null,bd=1e9;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ab=b.clone().sub(a);
+  const t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/ab.lengthSq())),q=a.clone().addScaledVector(ab,t),d=q.distanceTo(p);if(d<bd){bd=d;best=q;}}return [best,bd];}
+const er=p=>Math.hypot((p.x-meet.x)/meet.rx,(p.y-meet.y)/meet.ry);
+const roofT=d=>.1+.45*Math.min(1,d/4.5);
+{const xs=roofPoly.map(p=>p.x),ys=roofPoly.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const step=mobile?.42:.32,nx=Math.ceil((x1-x0)/step),ny=Math.ceil((y1-y0)/step),top=[],bot=[],idx=[];
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let p=new THREE.Vector2(x0+(x1-x0)*i/nx,y0+(y1-y0)*j/ny),d;
+   if(!inPoly(p,roofPoly)){p=nearest(p,roofPoly)[0];d=0;}
+   else{const r=er(p);if(r<1){const k=1/Math.max(r,.05);p=new THREE.Vector2(meet.x+(p.x-meet.x)*k,meet.y+(p.y-meet.y)*k);d=0;}
+     else d=Math.min(nearest(p,roofPoly)[1],(r-1)*Math.min(meet.rx,meet.ry));}
+   const X=p.x,Z=-p.y,b=roofB(X,Z);bot.push(X,b,Z);top.push(X,b+roofT(d),Z);}
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;idx.push(a,b,c,b,d,c);}
+ const mk=(pos,up)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+   const ix=up?idx:idx.map((v,i)=>idx[i-i%3+(2-i%3)]);g.setIndex(ix);g.computeVertexNormals();
+   const ny0=g.attributes.normal.getY(Math.floor(g.attributes.normal.count/2));if((ny0>0)!==up){g.setIndex(ix.map((v,i)=>ix[i-i%3+(2-i%3)]));g.computeVertexNormals();}
+   const m=new THREE.Mesh(g,mRoof);m.castShadow=m.receiveShadow=true;return m;};
+ ext.add(mk(top,true));ext.add(mk(bot,false));
+ ext.add(stripP(densify(roofPoly,.25,true),(x,z)=>{const b=roofB(x,z);return [b,b+roofT(0)];},mRoof,true));
+ // skylight: level curb rising out of the waves, shallow glass dome
+ const ring=new THREE.EllipseCurve(meet.x,meet.y,meet.rx,meet.ry).getPoints(96).slice(0,-1);
+ let mx=0;for(const p of ring)mx=Math.max(mx,roofB(p.x,-p.y)+roofT(0));const cy=mx+.22;
+ ext.add(stripP(ring,(x,z)=>[roofB(x,z),cy],mRoof,true));
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI/2),mGlassX);dome.scale.set(meet.rx,.5,meet.ry);dome.position.set(meet.x,cy,-meet.y);ext.add(dome);}
 // =================== SITE ===================
 const site=new THREE.Group();scene.add(site);
 const GY=-.32;
 const ground=new THREE.Mesh(new THREE.CircleGeometry(150,72),mGround);ground.rotation.x=-Math.PI/2;ground.position.y=GY;ground.receiveShadow=true;site.add(ground);
 // paved terrace around the building
 site.add(extrude(new THREE.Shape(outward(outline,1.8,true)),-GY-.02,mPaver,GY));
-// reflecting pool along the curtain wall: the "river" in front of the building
-{const a=outward(arc,1.8,false),b=outward(arc,7.2,false),aw=outward(arc,2.15,false),bw=outward(arc,6.85,false);
- {const rim=new THREE.Shape([...a,...b.slice().reverse()]);rim.holes.push(new THREE.Path([...aw.slice(1,-1),...bw.slice(1,-1).reverse()]));
-  site.add(extrude(rim,-GY-.02,mCurb,GY,true));
-  site.add(extrude(new THREE.Shape([...a,...b.slice().reverse()]),.1,mCurb,GY-.02));}
- const w=extrude(new THREE.Shape([...aw,...bw.slice().reverse()]),.02,mWater,-.2);w.castShadow=false;site.add(w);
- // stepping stones across the water
- for(let i=0;i<5;i++){const t=.47+i*.0;const p=arcCurve.getPoint(.5),n=outward([arcCurve.getPoint(.49),arcCurve.getPoint(.51)],2.6+i*1.0,false)[0];
-   const st=new THREE.Mesh(new THREE.BoxGeometry(1.6,.12,.7),mPaver);st.position.set(n.x+(i%2?.25:-.25),-.13,-n.y);st.castShadow=st.receiveShadow=true;site.add(st);}
- // curved concrete benches beyond the pool
- const bp=outward(arc,8.4,false);for(const [a0,a1] of [[6,16],[20,29],[33,43]]){const seg=bp.slice(a0,a1);site.add(extrude(band(seg,.55),.48,mBench,GY,true));}}
+// the river: a slow channel of water wrapping the north, east and south of the building
+const riverC=new THREE.CatmullRomCurve3([[-90,-13],[-50,-11],[-30,-14],[-18,-18.5],[-6,-20],[8,-19.6],[21,-14.5],[27.5,-3],[24,8],[13,15.2],[0,17.6],[-12,16],[-22,10.5],[-32,5],[-50,4],[-90,6]]
+  .map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal');
+{const N=420,pts=riverC.getSpacedPoints(N).map(v=>new THREE.Vector2(v.x,-v.z));
+ const off=(k)=>pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(N,i+1)],d=b.clone().sub(a).normalize(),n=new THREE.Vector2(-d.y,d.x);
+   const w=1.9+.5*Math.sin(i/N*Math.PI*9)+.2*Math.sin(i/N*Math.PI*23);return p.clone().addScaledVector(n,k(w));});
+ const L=off(w=>w),R=off(w=>-w),L2=off(w=>w+.5),R2=off(w=>-w-.5);
+ const sh=(A,B)=>new THREE.Shape([...A,...B.slice().reverse()]);
+ site.add(extrude(sh(L,L2),-GY-.04,mCurb,GY,true));site.add(extrude(sh(R2,R),-GY-.04,mCurb,GY,true));
+ site.add(extrude(sh(L,R),.02,mBed,GY));
+ const w=extrude(sh(L,R),.02,mWater,GY+.16);w.castShadow=false;w.receiveShadow=true;site.add(w);}
+// glass bridge over the river on the axis of the entrance
+{const z0=13.4,z1=21.6,len=z1-z0,zc=(z0+z1)/2,W=3.2,y=-.01;
+ const deck=new THREE.Mesh(new THREE.BoxGeometry(W,.08,len),mGlassX);deck.position.set(0,y,zc);site.add(deck);
+ for(const sx of [-1,1]){const beam=new THREE.Mesh(new THREE.BoxGeometry(.14,.32,len),mFrame);beam.position.set(sx*(W/2-.07),y-.18,zc);beam.castShadow=true;site.add(beam);
+   const gl=new THREE.Mesh(new THREE.BoxGeometry(.03,1.0,len),mGlassX);gl.position.set(sx*(W/2-.05),y+.55,zc);site.add(gl);
+   const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.05,len),mFrame);rail.position.set(sx*(W/2-.05),y+1.07,zc);site.add(rail);
+   const led=new THREE.Mesh(new THREE.BoxGeometry(.03,.03,len),mRed);led.position.set(sx*(W/2-.2),y+.05,zc);site.add(led);}
+ for(const z of [z0-1.4,z1+1.2]){const pad=new THREE.Mesh(new THREE.BoxGeometry(W+.6,.3,2.4),mPaver);pad.position.set(0,GY+.13,z);pad.receiveShadow=true;site.add(pad);}}
 // street, sidewalks, curbs, lane marks
 const ZS=27;
 {const st=new THREE.Mesh(new THREE.PlaneGeometry(300,8),mAsph);st.rotation.x=-Math.PI/2;st.position.set(0,GY-.01,ZS+4);st.receiveShadow=true;site.add(st);
@@ -268,25 +316,24 @@ function path(pts,w=2.3){const c=new THREE.SplineCurve(pts.map(([x,z])=>new THRE
   for(let i=6;i<ps.length-4;i+=9){const t=c.getTangent(i/90),n=new THREE.Vector2(-t.y,t.x).multiplyScalar((w/2+.45)*((i/9|0)%2?1:-1));const p=ps[i].clone().add(n);
     const b=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.75,12),mFrame);b.position.set(p.x,GY+.37,-p.y);b.castShadow=true;site.add(b);
     const cap=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.08,12),mLamp);cap.position.set(p.x,GY+.78,-p.y);site.add(cap);bollards.push(cap);}}
-path([[1.5,ZS-3.2],[0,21],[-3.5,17.5],[-9,15],[-11,10],[-9.8,3.7],[-6.5,3.7]]);
-path([[-3.5,17.5],[2,15.5],[9.5,13],[10.8,7.5],[9.6,3.7],[6.5,3.7]]);
-// gravel ground between path branches
-{const s=new THREE.Shape(new THREE.EllipseCurve(0,-13.5,6.5,3.2).getPoints(48));site.add(extrude(s,.03,mGround,GY));}
+path([[.4,ZS-3.2],[0,22.6]],2.6);
+path([[0,12.2],[-4.5,11.8],[-9.6,9.6],[-10.6,6],[-9,3.7],[-6.5,3.7]]);
+path([[0,12.2],[4.5,11.8],[9.6,9.6],[10.6,6],[9,3.7],[6.5,3.7]]);
 // context: neighbouring buildings as plain white massing, like a physical site model
-const ctxB=[[-46,-6,18,24,8],[44,-4,16,28,11],[-40,-44,26,16,7],[6,-48,30,14,13],[46,-42,18,18,6],[-34,48,26,14,12],[0,47,20,12,6],[34,50,22,16,15],[-70,20,18,20,9],[70,18,16,22,8]];
+const ctxB=[[-48,-36,18,16,8],[44,-4,16,28,11],[-40,-44,26,16,7],[6,-48,30,14,13],[46,-42,18,18,6],[-34,48,26,14,12],[0,47,20,12,6],[34,50,22,16,15],[-70,20,18,20,9],[70,18,16,22,8]];
 for(const [x,z,w,d,h] of ctxB){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mCtx);b.position.set(x,GY+h/2,z);b.castShadow=b.receiveShadow=true;site.add(b);
   const e=new THREE.LineSegments(new THREE.EdgesGeometry(b.geometry),edgeMat);b.add(e);edgeList.push(e);}
 // abstract model figures for scale
 function person(x,z,y=GY,h=1.75){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.19,h-.75,4,10),mPeople);body.position.y=(h-.35)/2;
   const head=new THREE.Mesh(new THREE.SphereGeometry(.13,14,10),mPeople);head.position.y=h-.15;g.add(body,head);g.position.set(x,y,z);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});site.add(g);}
-person(-7.8,12.4);person(-7.1,12.9,GY,1.65);person(3.5,19);person(-11.5,4.2,-.02);person(4,-13.8,-.02);person(-6,-16.5,GY);person(12,ZS-1.8,GY+.16);person(-20,ZS+9.8,GY+.16,1.68);
+person(-7.8,12.4);person(-7.1,12.9,GY,1.65);person(.7,19.5,-.01);person(-11.5,4.2,-.02);person(4,-13.3,-.02);person(-6,-24,GY);person(12,ZS-1.8,GY+.16);person(-20,ZS+9.8,GY+.16,1.68);
 
 // =================== STATE / UI ===================
 let mode='ext',style='white',night=false,planOn=false,cut=false,tex=null;
 new THREE.TextureLoader().load('plan.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;tex=t;apply();});
 const PAL={
  white:{wall:0xf7f5f1,floor:0xf1eee8,board:0xcdbd9f,conc:0xf5f3ef,roof:0xf8f6f2,ground:0xe8e3da,paver:0xeeeae3,path:0xf3f0ea,asph:0xdcd7ce,curb:0xf1ede6,ctx:0xf4f2ee,bench:0xf2efe9,people:0xffffff,
-   glass:0xe8f0f2,frame:0xbdb8b0,spandrel:0xc7c3bc,water:0xc9d6d8,groove:0xdcd7cf},
+   glass:0xe8f0f2,frame:0xbdb8b0,spandrel:0xdcd8d1,water:0xc9d6d8,groove:0xdcd7cf},
  real:{wall:0xd8d2c8,floor:0xbcb4a7,board:0x6e665c,conc:0xb2ada5,roof:0xc4beb4,ground:0xb7ae9e,paver:0xd9d2c6,path:0xe3ddd2,asph:0x5a5c60,curb:0xc9c3b8,ctx:0xdedad3,bench:0xb9b3aa,people:0xf0ede8,
    glass:0x9fbfc8,frame:0x2c3038,spandrel:0x2a3038,water:0x3f6873,groove:0x86817a}};
 function apply(){
@@ -304,7 +351,7 @@ function apply(){
   scene.fog.color.set(mode==='int'?0xe2ddd4:nt?0x1d2535:0xe9e4db);scene.fog.near=mode==='int'?200:110;scene.fog.far=mode==='int'?400:280;
   sun.intensity=nt?.25:2.4;sun.color.set(nt?0x9fb3d9:0xfff1df);hemi.intensity=nt?.12:.35;
   for(const m of [mWall,mFloor,mConc,mRoof,mGround,mPaver,mPath,mAsph,mCurb,mCtx,mBench,mPeople,mGroove,mFrame,mSpandrel])m.envMapIntensity=nt?.12:.8;
-  mGlassX.envMapIntensity=nt?.4:2;mWater.envMapIntensity=nt?.5:1.4;
+  mGlassX.envMapIntensity=nt?.4:2;mRoof.envMapIntensity=nt?.12:.45;mSpandrel.metalness=real?.4:.1;mWater.envMapIntensity=nt?.5:1.4;
   mRed.emissiveIntensity=nt?3.2:.5;set(mCeil,p.floor);mCeil.emissiveIntensity=nt?.9:0;for(const m of [mWall,mFloor]){m.emissive.set(0xffcf96);m.emissiveIntensity=nt?.28:0;}mGlassX.opacity=nt?.14:.34;mLamp.emissiveIntensity=nt?4:0;
   for(const l of lamps)l.intensity=nt?45:0;
   renderer.toneMappingExposure=nt?1.25:1.1;
@@ -323,8 +370,19 @@ const VIEWS={
  int:[['iso','ایزومتریک',[-20,22,26],[0,0,1]],['top','از بالا',[0,30,.52],[0,0,.5]],['eye','داخل فضا',[0,1.6,10],[0,1.4,-2]]]};
 let anim=null,cur='iso';
 const fit=k=>(camera.aspect<1&&(k==='iso'||k==='top'))?Math.min(1.75,1.02/camera.aspect):1;
-function renderChips(){$('views').innerHTML=VIEWS[mode].map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur}">${l}</button>`).join('');}
-$('views').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)go(b.dataset.k);});
+function renderChips(){$('views').innerHTML=(mode==='ext'?'<button class="chip tour" data-k="tour">تور سینمایی</button>':'')+VIEWS[mode].map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur&&!tour}">${l}</button>`).join('');}
+$('views').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.k==='tour')startTour();else go(b.dataset.k);});
+// cinematic tour: street -> over the river -> along the path -> through the door -> into the office
+const TOUR=[[[34,14,48],[0,2,8]],[[14,4.5,32],[0,1.5,16]],[[.3,1.8,23.5],[0,1.6,14]],[[0,1.8,16.5],[-1,4.6,2]],[[-14,3.2,19],[-4,3.6,0]],
+  [[-27,4.2,2],[-8,2.6,-6]],[[-21,3.4,-23],[-4,3.2,-10]],[[2,2.1,-27.5],[0,3.4,-10]],[[22,9,-25],[0,3,-4]],[[30,20,4],[0,3,-2]]];
+let tourP,tourT;
+function buildTour(){const iso=VIEWS.ext[0],K=[...TOUR,[iso[2].map(v=>v*fit('iso')),iso[3]]];
+  tourP=new THREE.CatmullRomCurve3(K.map(v=>new THREE.Vector3(...v[0])),false,'centripetal');tourT=new THREE.CatmullRomCurve3(K.map(v=>new THREE.Vector3(...v[1])),false,'centripetal');}
+let tour=null;
+function startTour(){if(mode!=='ext'){mode='ext';apply();}buildTour();cur='iso';anim=null;controls.autoRotate=false;tour={s:performance.now(),d:reduce?1:34000};
+  document.querySelector('.dock').classList.add('hide');$('stop').hidden=false;renderChips();}
+function endTour(){tour=null;document.querySelector('.dock').classList.remove('hide');$('stop').hidden=true;idle=0;renderChips();}
+$('stop').onclick=endTour;
 function go(k,dur=1100){const v=VIEWS[mode].find(x=>x[0]===k)||VIEWS[mode][0];cur=v[0];
   anim={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...v[2]).multiplyScalar(fit(cur)),t1:new THREE.Vector3(...v[3]),s:performance.now(),d:dur};
   if(cur==='top'||k==='top'){anim.p1.x+=.001;}renderChips();idle=0;}
@@ -336,15 +394,18 @@ $('t-plan').onclick=()=>{planOn=!planOn;apply();};$('t-cut').onclick=()=>{cut=!c
 
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let idle=0,last=performance.now();
-controls.addEventListener('start',()=>{idle=0;anim=null;controls.autoRotate=false;});
+controls.addEventListener('start',()=>{idle=0;anim=null;controls.autoRotate=false;if(tour)endTour();});
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<600?52:38;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();apply();renderChips();
 // intro: sweep in from high above
-camera.position.set(-70,60,-80);controls.target.set(0,0,0);go('iso',reduce?1:2600);
+camera.position.set(...TOUR[0][0]);controls.target.set(...TOUR[0][1]);
+if(reduce)go('iso',1);else setTimeout(startTour,900); // the film plays once on arrival, then the model is free to explore
 requestAnimationFrame(()=>setTimeout(()=>$('veil').classList.add('done'),350));
 renderer.setAnimationLoop(now=>{
   const dt=(now-last)/1000;last=now;
-  if(anim){let k=Math.min(1,(now-anim.s)/anim.d);const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  waterN.offset.x+=dt*.01;waterN.offset.y-=dt*.006;
+  if(tour){let k=Math.min(1,(now-tour.s)/tour.d);const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;camera.position.copy(tourP.getPoint(e));controls.target.copy(tourT.getPoint(e));if(k>=1)endTour();}
+  else if(anim){let k=Math.min(1,(now-anim.s)/anim.d);const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     camera.position.lerpVectors(anim.p0,anim.p1,e);controls.target.lerpVectors(anim.t0,anim.t1,e);if(k>=1)anim=null;}
   else{idle+=dt;controls.autoRotate=!reduce&&idle>7&&mode==='ext'&&cur!=='top';controls.autoRotateSpeed=.35;}
   controls.update();renderer.render(scene,camera);
