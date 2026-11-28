@@ -21,13 +21,20 @@ body.night{--ink:#eef0f4;--mute:rgba(238,240,244,.62);--glass:rgba(22,27,38,.66)
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Vazirmatn,Tahoma,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 body.night{background:#121826}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-header{position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline:18px;pointer-events:none;transition:color .6s}
+header{position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-start:18px;inset-inline-end:84px;pointer-events:none;transition:color .6s}
 .kicker{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:8px}
 .kicker i{display:inline-block;width:18px;height:2px;background:var(--acc);border-radius:2px}
 h1{margin:4px 0 0;font-size:30px;font-weight:300;line-height:1.1;letter-spacing:0}
 h1 b{font-weight:700}
 #sub{margin:6px 0 0;font-size:13px;color:var(--mute);max-width:30ch}
-.dock{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));inset-inline:12px;margin-inline:auto;max-width:540px;display:grid;gap:8px;transition:opacity .6s}
+.dock{position:fixed;top:max(12px,env(safe-area-inset-top));z-index:3;inset-inline:12px;margin-inline:auto;max-width:540px;display:grid;gap:8px;transition:opacity .35s,transform .35s;opacity:0;transform:translateY(-24px);pointer-events:none}
+.dock.open{opacity:1;transform:none;pointer-events:auto}
+.shead{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px}
+.shead b{font-size:15px}
+.icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#gear{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;z-index:2;width:54px;height:54px;box-shadow:0 8px 30px rgba(0,0,0,.14);transition:opacity .3s}
+#gear.hide{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.dock{transition:none}}
 .panel{background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--line);border-radius:22px;padding:8px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:rgba(127,127,127,.1);border-radius:16px;padding:4px}
 .seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:600;min-height:40px;border-radius:12px;cursor:pointer;transition:background .25s,color .25s}
@@ -62,8 +69,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <h1><b>دفتر</b> معماری</h1>
   <p id="sub"></p>
 </header>
-<div class="dock">
+<button id="gear" class="icon" aria-label="تنظیمات" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+<div class="dock" id="dock">
   <div class="panel">
+    <div class="shead"><b>تنظیمات</b><button id="close" class="icon" aria-label="بستن"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="seg" role="group" aria-label="حالت">
       <button id="m-ext" aria-pressed="true">نمای بیرونی</button>
       <button id="m-int" aria-pressed="false">ماکت داخلی</button>
@@ -410,7 +419,7 @@ const VIEWS={
 let anim=null,cur='iso';
 const fit=k=>(camera.aspect<1&&(k==='iso'||k==='top'))?Math.min(1.75,1.02/camera.aspect):1;
 function renderChips(){$('views').innerHTML=(mode==='ext'?'<button class="chip tour" data-k="tour">تور سینمایی</button>':'')+VIEWS[mode].map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur&&!tour}">${l}</button>`).join('');}
-$('views').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.k==='tour')startTour();else go(b.dataset.k);});
+$('views').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.k==='tour')startTour();else{go(b.dataset.k);sheet(false);}});
 // cinematic tour: street -> over the river -> along the path -> through the door -> into the office
 const TOUR=[[[34,14,48],[0,2,8]],[[14,4.5,32],[0,1.5,16]],[[.3,1.8,23.5],[0,1.6,14]],[[0,1.8,16.5],[-1,4.6,2]],[[-14,3.2,19],[-4,3.6,0]],
   [[-27,4.2,2],[-8,2.6,-6]],[[-21,3.4,-23],[-4,3.2,-10]],[[2,2.1,-27.5],[0,3.4,-10]],[[22,9,-25],[0,3,-4]],[[30,20,4],[0,3,-2]]];
@@ -419,9 +428,11 @@ function buildTour(){const iso=VIEWS.ext[0],K=[...TOUR,[iso[2].map(v=>v*fit('iso
   tourP=new THREE.CatmullRomCurve3(K.map(v=>new THREE.Vector3(...v[0])),false,'centripetal');tourT=new THREE.CatmullRomCurve3(K.map(v=>new THREE.Vector3(...v[1])),false,'centripetal');}
 let tour=null;
 function startTour(){if(mode!=='ext'){mode='ext';apply();}buildTour();cur='iso';anim=null;controls.autoRotate=false;tour={s:performance.now(),d:reduce?1:34000};
-  document.querySelector('.dock').classList.add('hide');$('stop').hidden=false;renderChips();}
-function endTour(){tour=null;document.querySelector('.dock').classList.remove('hide');$('stop').hidden=true;idle=0;renderChips();}
-$('stop').onclick=endTour;
+  sheet(false);$('gear').classList.add('hide');$('stop').hidden=false;renderChips();}
+function endTour(){tour=null;$('gear').classList.remove('hide');$('stop').hidden=true;idle=0;renderChips();}
+$('stop').onclick=()=>{endTour();go('iso');};
+function sheet(o){$('dock').classList.toggle('open',o);$('gear').classList.toggle('hide',o||!!tour);$('gear').setAttribute('aria-expanded',o);}
+$('gear').onclick=()=>sheet(true);$('close').onclick=()=>sheet(false);
 function go(k,dur=1100){const v=VIEWS[mode].find(x=>x[0]===k)||VIEWS[mode][0];cur=v[0];
   anim={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...v[2]).multiplyScalar(fit(cur)),t1:new THREE.Vector3(...v[3]),s:performance.now(),d:dur};
   if(cur==='top'||k==='top'){anim.p1.x+=.001;}renderChips();idle=0;}
