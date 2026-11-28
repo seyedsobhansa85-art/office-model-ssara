@@ -32,7 +32,7 @@ h1 b{font-weight:700}
 .shead{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px}
 .shead b{font-size:15px}
 .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-#gear{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;z-index:2;width:54px;height:54px;box-shadow:0 8px 30px rgba(0,0,0,.14);transition:opacity .3s}
+#gear{position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;z-index:2;width:54px;height:54px;box-shadow:0 8px 30px rgba(0,0,0,.14);transition:opacity .3s}
 #gear.hide{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.dock{transition:none}}
 .panel{background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--line);border-radius:22px;padding:8px;box-shadow:0 10px 40px rgba(0,0,0,.08)}
@@ -46,6 +46,7 @@ h1 b{font-weight:700}
 #stop{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:inherit;font-size:14px;font-weight:600;color:var(--onink);background:var(--on);border:0;border-radius:999px;min-height:44px;padding:0 22px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.18)}
 .dock.hide{opacity:0;pointer-events:none}
 .chip[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+.seg.lang{margin-top:8px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -65,38 +66,39 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <body>
 <canvas id="c"></canvas>
 <header>
-  <div class="kicker"><i></i><span>طراحی داخلی · مفهوم «رود»</span></div>
-  <h1><b>دفتر</b> معماری</h1>
+  <div class="kicker"><i></i><span data-i="kicker">طراحی داخلی · مفهوم «رود»</span></div>
+  <h1 data-h="title"><b>دفتر</b> معماری</h1>
   <p id="sub"></p>
 </header>
 <button id="gear" class="icon" aria-label="تنظیمات" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <div class="dock" id="dock">
   <div class="panel">
-    <div class="shead"><b>تنظیمات</b><button id="close" class="icon" aria-label="بستن"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="shead"><b data-i="settings">تنظیمات</b><button id="close" class="icon" aria-label="بستن"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="seg" role="group" aria-label="حالت">
-      <button id="m-ext" aria-pressed="true">نمای بیرونی</button>
-      <button id="m-int" aria-pressed="false">ماکت داخلی</button>
+      <button id="m-ext" aria-pressed="true" data-i="ext">نمای بیرونی</button>
+      <button id="m-int" aria-pressed="false" data-i="int">ماکت داخلی</button>
     </div>
     <div class="chips" id="views" role="group" aria-label="نما"></div>
     <div class="row2">
       <div class="seg" role="group" aria-label="سبک">
-        <button id="s-white" aria-pressed="true">ماکت سفید</button>
-        <button id="s-mat" aria-pressed="false">متریال</button>
+        <button id="s-white" aria-pressed="true" data-i="white">ماکت سفید</button>
+        <button id="s-mat" aria-pressed="false" data-i="mat">متریال</button>
       </div>
       <div class="seg" role="group" aria-label="زمان" id="timeseg">
-        <button id="t-day" aria-pressed="true">روز</button>
-        <button id="t-night" aria-pressed="false">شب</button>
+        <button id="t-day" aria-pressed="true" data-i="day">روز</button>
+        <button id="t-night" aria-pressed="false" data-i="night">شب</button>
       </div>
       <div class="seg" role="group" aria-label="ابزار" id="toolseg" hidden>
-        <button id="t-plan" aria-pressed="false">پلان روی کف</button>
-        <button id="t-cut" aria-pressed="false">برش</button>
+        <button id="t-plan" aria-pressed="false" data-i="plan">پلان روی کف</button>
+        <button id="t-cut" aria-pressed="false" data-i="cut">برش</button>
       </div>
     </div>
-    <p class="hint">یک انگشت: چرخش · دو انگشت: زوم و جابه‌جایی</p>
+    <div class="seg lang" role="group" aria-label="language"><button data-l="fa">فارسی</button><button data-l="en">EN</button><button data-l="de">DE</button><button data-l="ru">RU</button></div>
+    <p class="hint" data-i="hint">یک انگشت: چرخش · دو انگشت: زوم و جابه‌جایی</p>
   </div>
 </div>
-<button id="stop" hidden>رد کردن تور</button>
-<div id="veil"><div><b>دفتر معماری</b><span></span></div></div>
+<button id="stop" hidden data-i="skip">رد کردن تور</button>
+<div id="veil"><div><b data-i="veil">دفتر معماری</b><span></span></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
@@ -376,6 +378,33 @@ function person(x,z,y=GY,h=1.75){const g=new THREE.Group();const body=new THREE.
   const head=new THREE.Mesh(new THREE.SphereGeometry(.13,14,10),mPeople);head.position.y=h-.15;g.add(body,head);g.position.set(x,y,z);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});site.add(g);}
 person(-7.8,12.4);person(-7.1,12.9,GY,1.65);person(.7,19.5,-.01);person(-11.5,4.2,-.02);person(4,-13.3,-.02);person(-6,-24,GY);person(12,ZS-1.8,GY+.16);person(-20,ZS+9.8,GY+.16,1.68);
 
+
+// ---------- languages ----------
+const I18N={
+ fa:{dir:'rtl',kicker:'طراحی داخلی · مفهوم «رود»',title:'<b>دفتر</b> معماری',veil:'دفتر معماری',ext:'نمای بیرونی',int:'ماکت داخلی',white:'ماکت سفید',mat:'متریال',day:'روز',night:'شب',plan:'پلان روی کف',cut:'برش',
+  hint:'یک انگشت: چرخش · دو انگشت: زوم و جابه‌جایی',settings:'تنظیمات',skip:'رد کردن تور',tour:'تور سینمایی',close:'بستن',
+  subExt:'پاویون یک‌طبقه زیر بامی موج‌دار؛ نوار شیشه‌ی قرمز مثل رودی دور دیوارها می‌چرخد و رودی واقعی ساختمان را در بر می‌گیرد.',subInt:'دیوارها مستقیم از روی پلان؛ حدود ۲۷٫۵ × ۲۲ متر، ارتفاع ۳ متر.',
+  ext_iso:'نمای هوایی',ext_front:'دیوار شیشه‌ای',ext_entry:'ورودی',ext_street:'از خیابان',ext_top:'پلان بام',int_iso:'ایزومتریک',int_top:'از بالا',int_eye:'داخل فضا'},
+ en:{dir:'ltr',kicker:'Interior design · concept “River”',title:'<b>Architecture</b> Office',veil:'Architecture Office',ext:'Exterior',int:'Interior model',white:'White model',mat:'Materials',day:'Day',night:'Night',plan:'Plan on floor',cut:'Section',
+  hint:'One finger: rotate · Two fingers: zoom & pan',settings:'Settings',skip:'Skip tour',tour:'Cinematic tour',close:'Close',
+  subExt:'A single-storey pavilion under a wave-like roof: a red glass inlay flows around the walls like a river, and a real river wraps the building.',subInt:'Walls traced directly from the plan; about 27.5 × 22 m, 3 m high.',
+  ext_iso:'Aerial',ext_front:'Glass façade',ext_entry:'Entrance',ext_street:'From the street',ext_top:'Roof plan',int_iso:'Isometric',int_top:'Top',int_eye:'Inside'},
+ de:{dir:'ltr',kicker:'Innenarchitektur · Konzept „Fluss“',title:'<b>Architektur</b>büro',veil:'Architekturbüro',ext:'Außen',int:'Innenmodell',white:'Weißes Modell',mat:'Materialien',day:'Tag',night:'Nacht',plan:'Grundriss am Boden',cut:'Schnitt',
+  hint:'Ein Finger: drehen · Zwei Finger: zoomen & verschieben',settings:'Einstellungen',skip:'Tour überspringen',tour:'Kinotour',close:'Schließen',
+  subExt:'Ein eingeschossiger Pavillon unter einem wellenförmigen Dach: Ein rotes Glasband fließt wie ein Fluss um die Wände, und ein echter Fluss umschließt das Gebäude.',subInt:'Wände direkt aus dem Grundriss übernommen; ca. 27,5 × 22 m, 3 m hoch.',
+  ext_iso:'Luftbild',ext_front:'Glasfassade',ext_entry:'Eingang',ext_street:'Von der Straße',ext_top:'Dachaufsicht',int_iso:'Isometrie',int_top:'Draufsicht',int_eye:'Innenraum'},
+ ru:{dir:'ltr',kicker:'Дизайн интерьера · концепция «Река»',title:'<b>Архитектурное</b> бюро',veil:'Архитектурное бюро',ext:'Снаружи',int:'Интерьер',white:'Белый макет',mat:'Материалы',day:'День',night:'Ночь',plan:'План на полу',cut:'Разрез',
+  hint:'Один палец: вращение · Два пальца: масштаб и сдвиг',settings:'Настройки',skip:'Пропустить тур',tour:'Кинотур',close:'Закрыть',
+  subExt:'Одноэтажный павильон под волнообразной кровлей: красная стеклянная лента течёт вдоль стен, словно река, а настоящая река огибает здание.',subInt:'Стены перенесены прямо с плана; около 27,5 × 22 м, высота 3 м.',
+  ext_iso:'С высоты',ext_front:'Стеклянный фасад',ext_entry:'Вход',ext_street:'С улицы',ext_top:'План кровли',int_iso:'Изометрия',int_top:'Сверху',int_eye:'Внутри'}};
+let lang='fa';try{const v=localStorage.getItem('lang');if(I18N[v])lang=v;}catch(e){}
+const L=k=>I18N[lang][k]??I18N.fa[k];
+function applyLang(){const d=I18N[lang];document.documentElement.lang=lang;document.documentElement.dir=d.dir;
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=L(e.dataset.i));document.querySelectorAll('[data-h]').forEach(e=>e.innerHTML=L(e.dataset.h));
+  $('close').setAttribute('aria-label',L('close'));$('gear').setAttribute('aria-label',L('settings'));
+  document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));}
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lang=b.dataset.l;try{localStorage.setItem('lang',lang);}catch(e){}applyLang();apply();renderChips();});
+applyLang();
 // =================== STATE / UI ===================
 let mode='ext',style='white',night=false,planOn=false,cut=false,tex=null;
 new THREE.TextureLoader().load('plan.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;tex=t;apply();});
@@ -408,7 +437,7 @@ function apply(){
   ext.visible=site.visible=mode==='ext';board.visible=mode==='int';innerFacade.visible=mode==='int';
   walls.scale.y=(cut&&mode==='int')?.4:1;renderer.shadowMap.needsUpdate=true;
   $('timeseg').hidden=mode!=='ext';$('toolseg').hidden=mode!=='int';
-  $('sub').textContent=mode==='ext'?'پاویون یک‌طبقه؛ نوار شیشه‌ی قرمز مثل رودی دور نما می‌چرخد و حوض جلوی دیوار شیشه‌ای آن را ادامه می‌دهد.':'دیوارها مستقیم از روی پلان؛ حدود ۲۷٫۵ × ۲۲ متر، ارتفاع ۳ متر.';
+  $('sub').textContent=L(mode==='ext'?'subExt':'subInt');
   const pr=(id,v)=>$(id).setAttribute('aria-pressed',v);
   pr('m-ext',mode==='ext');pr('m-int',mode==='int');pr('s-white',!real);pr('s-mat',real);pr('t-day',!night);pr('t-night',night);pr('t-plan',planOn);pr('t-cut',cut);
 }
@@ -418,7 +447,7 @@ const VIEWS={
  int:[['iso','ایزومتریک',[-20,22,26],[0,0,1]],['top','از بالا',[0,30,.52],[0,0,.5]],['eye','داخل فضا',[0,1.6,10],[0,1.4,-2]]]};
 let anim=null,cur='iso';
 const fit=k=>(camera.aspect<1&&(k==='iso'||k==='top'))?Math.min(1.75,1.02/camera.aspect):1;
-function renderChips(){$('views').innerHTML=(mode==='ext'?'<button class="chip tour" data-k="tour">تور سینمایی</button>':'')+VIEWS[mode].map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur&&!tour}">${l}</button>`).join('');}
+function renderChips(){$('views').innerHTML=(mode==='ext'?`<button class="chip tour" data-k="tour">${L('tour')}</button>`:'')+VIEWS[mode].map(([k])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur&&!tour}">${L(mode+'_'+k)}</button>`).join('');}
 $('views').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.k==='tour')startTour();else{go(b.dataset.k);sheet(false);}});
 // cinematic tour: street -> over the river -> along the path -> through the door -> into the office
 const TOUR=[[[34,14,48],[0,2,8]],[[14,4.5,32],[0,1.5,16]],[[.3,1.8,23.5],[0,1.6,14]],[[0,1.8,16.5],[-1,4.6,2]],[[-14,3.2,19],[-4,3.6,0]],
